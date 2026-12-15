@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { InnerBlocks, useBlockProps } from '@wordpress/block-editor';
+import { InnerBlocks, useBlockEditContext } from '@wordpress/block-editor';
 
 /**
  * Internal dependencies
@@ -15,7 +15,7 @@ export const AdditionalFields = ( {
 	// Name of the parent block.
 	block: string;
 } ): JSX.Element => {
-	const { 'data-block': clientId } = useBlockProps();
+	const { clientId, isSelected } = useBlockEditContext();
 	const allowedBlocks = getAllowedBlocks( block );
 
 	useForcedLayout( {
@@ -25,7 +25,12 @@ export const AdditionalFields = ( {
 
 	return (
 		<div className="wc-block-checkout__additional_fields">
-			<InnerBlocks allowedBlocks={ allowedBlocks } />
+			<InnerBlocks
+				allowedBlocks={ allowedBlocks }
+				// Since WP 7.2, an empty area shows a placeholder paragraph even when unselected, so only allow it while the step is selected.
+				// @ts-expect-error The @types package lacks `false`, which Gutenberg supports to disable the appender.
+				renderAppender={ isSelected ? undefined : false }
+			/>
 		</div>
 	);
 };

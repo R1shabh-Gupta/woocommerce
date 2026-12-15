@@ -79,6 +79,82 @@ test.describe( 'Merchant → Checkout', () => {
 		);
 	} );
 
+	test( 'empty checkout steps only show the block placeholder when selected', async ( {
+		editor,
+	} ) => {
+		// Matches the default block appender (WP 7.1) and the placeholder paragraph (WP 7.2+).
+		const placeholderSelector =
+			'.block-list-appender, [data-type="core/paragraph"]';
+		const contactStepSelector = `${ blockSelectorInEditor } [data-type="woocommerce/checkout-contact-information-block"]`;
+		const contactStepFields = editor.canvas.locator(
+			`${ contactStepSelector } .wc-block-checkout__additional_fields`
+		);
+
+		await expect(
+			editor.canvas.locator( contactStepSelector )
+		).toBeVisible();
+		await expect(
+			editor.canvas.locator(
+				`.wc-block-checkout__additional_fields :is(${ placeholderSelector })`
+			)
+		).toHaveCount( 0 );
+
+		await editor.selectBlocks( contactStepSelector );
+		const placeholder = contactStepFields.locator( placeholderSelector );
+		await expect( placeholder ).toBeVisible();
+
+		await editor.selectBlocks(
+			`${ blockSelectorInEditor } [data-type="woocommerce/checkout-shipping-address-block"]`
+		);
+		await expect( placeholder ).toHaveCount( 0 );
+
+		// Content can still be added to a step through the placeholder.
+		await editor.selectBlocks( contactStepSelector );
+		await placeholder.click();
+		await editor.page.keyboard.type( 'Extra contact details' );
+		await expect(
+			contactStepFields.locator( '[data-type="core/paragraph"]', {
+				hasText: 'Extra contact details',
+			} )
+		).toBeVisible();
+	} );
+
+	test( 'can insert an extension block into an empty Contact Information step', async ( {
+		editor,
+		page,
+	} ) => {
+		const contactStep = await editor.getBlockByName(
+			'woocommerce/checkout-contact-information-block'
+		);
+		await page.evaluate( () => {
+			window.wp.blocks.registerBlockType( 'test/contact-field', {
+				apiVersion: 3,
+				title: 'Test contact field',
+				parent: [ 'woocommerce/checkout-contact-information-block' ],
+				edit: function Edit() {
+					return window.wp.element.createElement(
+						'div',
+						window.wp.blockEditor.useBlockProps(),
+						'Test contact field'
+					);
+				},
+				save: () => null,
+			} );
+		} );
+
+		await editor.selectBlocks( contactStep );
+		await contactStep.getByLabel( /Add default block|Empty block/ ).click();
+		await page.keyboard.type( '/test contact' );
+		await page
+			.getByRole( 'option', { name: 'Test contact field' } )
+			.click();
+
+		await editor.selectBlocks( blockSelectorInEditor );
+		await expect(
+			contactStep.locator( '[data-type="test/contact-field"]' )
+		).toBeVisible();
+	} );
+
 	test.describe( 'Attributes', () => {
 		test.beforeEach( async ( { editor } ) => {
 			await editor.openDocumentSettingsSidebar();
